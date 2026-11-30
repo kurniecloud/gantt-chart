@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { copyTasks, type CopiedTasks } from '../../domain/taskCopy';
 import { makeProject } from '../../test/fixtures';
 import { useProjectStore } from '../projectStore';
-import { addTask, deleteTask, moveTask, shiftTaskDates, updateTask } from './taskCommands';
+import {
+  addTask,
+  deleteTask,
+  moveTask,
+  pasteTasks,
+  shiftTaskDates,
+  updateTask,
+} from './taskCommands';
 
 const store = useProjectStore;
 const state = () => store.getState();
@@ -277,5 +285,48 @@ describe('shiftTaskDates', () => {
     state().dispatch(shiftTaskDates('U', 'move', 3));
     state().dispatch(shiftTaskDates('C', 'move', 0));
     expect(state().past).toHaveLength(0);
+  });
+});
+
+describe('pasteTasks', () => {
+  const copied: CopiedTasks = [
+    { name: 'Copy', start: '2026-11-16', finish: '2026-11-20', owner: 'Ana', parent: null },
+    { name: 'Copy child', priority: 'low', parent: 0 },
+  ];
+
+  it('pastes as the last subtask of a task, expanding it, in one undo step', () => {
+    const before = structuredClone(project());
+    state().dispatch(pasteTasks(copied, 'A', ['P1', 'P2']));
+    expect(project().taskOrder).toEqual(['A', 'A1', 'A1a', 'A2', 'P1', 'P2', 'B']);
+    expect(project().tasks.P1).toMatchObject({ parentId: 'A', name: 'Copy', owner: 'Ana' });
+    expect(project().tasks.P2).toMatchObject({ parentId: 'P1', priority: 'low' });
+    expect(state().past.at(-1)?.label).toBe('Paste Task');
+
+    state().dispatch(pasteTasks(copied, 'A2', ['Q1', 'Q2']));
+    expect(project().tasks.A2?.collapsed).toBeUndefined();
+
+    state().undo();
+    state().undo();
+    expect(project()).toEqual(before);
+  });
+
+  it('pastes at the end of the list with no parent', () => {
+    state().dispatch(pasteTasks(copied, null, ['P1', 'P2']));
+    expect(project().taskOrder.slice(-3)).toEqual(['B', 'P1', 'P2']);
+    expect(project().tasks.P1?.parentId).toBeNull();
+  });
+
+  it('pastes into the copied task itself without trouble', () => {
+    const own = copyTasks(project(), 'A')!;
+    state().dispatch(pasteTasks(own, 'A1a'));
+    const pasted = project().taskOrder.slice(3, 7);
+    expect(pasted.map((id) => project().tasks[id]!.name)).toEqual(['A', 'A1', 'A1a', 'A2']);
+    expect(project().tasks[pasted[0]!]!.parentId).toBe('A1a');
+  });
+
+  it('does nothing when the target task is gone', () => {
+    const before = structuredClone(project());
+    state().dispatch(pasteTasks(copied, 'missing'));
+    expect(project()).toEqual(before);
   });
 });

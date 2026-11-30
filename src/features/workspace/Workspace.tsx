@@ -33,6 +33,7 @@ import {
 import { MilestonesTool } from './MilestonesTool';
 import { PanelDivider } from './PanelDivider';
 import { ProjectTotals } from './ProjectTotals';
+import { TaskNotice } from './TaskNotice';
 import styles from './Workspace.module.css';
 import { MIN_PANEL_WIDTH, PHONE_PANEL_WIDTH, clampPanelWidth, maxPanelWidth } from './panelWidth';
 
@@ -232,6 +233,7 @@ export function Workspace() {
           </div>
         </div>
       </div>
+      <TaskNotice />
       {resizable && (
         <PanelDivider
           width={panelWidth}

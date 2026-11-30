@@ -3,7 +3,7 @@
 **Read this at the start of every task. Update it in the same PR as any change that alters
 what's below** (status, a decision, a lesson learned, the backlog). It is the memory of the
 project between sessions; `CLAUDE.md` holds the always-on rules, this file holds the history
-and the why. Last updated: 2026-11-28, PR #20 (spreadsheet copy in the JSON Editor).
+and the why. Last updated: 2026-12-01, PR #21 (copy and paste tasks).
 
 ---
 
@@ -15,10 +15,10 @@ and the why. Last updated: 2026-11-28, PR #20 (spreadsheet copy in the JSON Edit
 | Live site      | https://kurniecloud.github.io/gantt-chart/ (deployed by `.github/workflows/deploy.yml` on `main`)                                               |
 | Product owner  | GitHub user **kurniecloud** — sets priorities, answers design questions, merges PRs                                                             |
 | Stack          | Vite 8 · React 19 · TypeScript 6 (strict) · Zustand 5 + immer 11 · `@tanstack/react-virtual` 3 · `react-day-picker` 10 · `date-fns` 4 · `idb` 8 |
-| Tests          | Vitest 5 + Testing Library (509 tests, 37 files) · Playwright 1.64 Chromium (40 e2e)                                                            |
+| Tests          | Vitest 5 + Testing Library (530 tests, 40 files) · Playwright 1.64 Chromium (41 e2e)                                                            |
 | Runtime        | Node 26 LTS (`.nvmrc`), npm 11                                                                                                                  |
 | Schema version | **5** (`src/domain/project.ts`, migrations in `src/persistence/migrations.ts`)                                                                  |
-| Bundle         | ~419 KB JS / 131 KB gzipped (PR #20)                                                                                                            |
+| Bundle         | ~425 KB JS / 133 KB gzipped (PR #21)                                                                                                            |
 
 ### History of merged work
 
@@ -43,6 +43,7 @@ and the why. Last updated: 2026-11-28, PR #20 (spreadsheet copy in the JSON Edit
 | #17      | `ci/workflow-permissions`              | CI workflow limited to a read-only token (`permissions: contents: read`), closing the code-scanning alert                                                                                                                                                                                                                                                     | —                                                                                         |
 | #18, #19 | `feat/milestone-auto-sort`             | Milestones dialog keeps its rows in date order as dates are picked or cleared (cleared → bottom, same day keeps its order, the moved row flashes and is scrolled into view); Save keeps that order. Every date field now keeps focus after a pick or Clear                                                                                                    | [milestone-auto-sort](specs/milestone-auto-sort.md)                                       |
 | #20      | `feat/spreadsheet-copy`                | JSON Editor **Spreadsheet** button: the project as a read-only table (title, description, tasks with outline Ids 1 / 1.1 / 1.1.1, status, owner, links, milestones) and **Copy Table**, which copies a formatted table (text stays text, real dates, indents, multi-line remarks in one cell) plus tab-separated text. Dialog buttons wrap on phones          | [spreadsheet-copy](specs/spreadsheet-copy.md)                                             |
+| #21      | `feat/copy-paste-tasks`                | **Copy / paste tasks**: right-click a row (Copy, Paste as Subtask; Paste on the "+" row) or Ctrl/Cmd+C / V on the hovered (or focused) row; copies the task with all subtasks (name, planned dates, owner, priority); pastes as last subtask or at the end, one undo; message under the task panel, pasted rows flash                                         | [copy-paste-tasks](specs/copy-paste-tasks.md)                                             |
 
 ### What the app does today (user's view)
 
@@ -56,7 +57,8 @@ and the why. Last updated: 2026-11-28, PR #20 (spreadsheet copy in the JSON Edit
 - **Task list** (left): **resizable** by dragging its right edge (320 px up to half the window,
   remembered per browser; fixed on phones); nested to any depth, collapse/expand, "(nD)" weekday count in the
   priority's text colour, ⊕ add subtask, ✕ delete (confirm, warns about subtasks), "+" row.
-  Reorder/nest by dragging the ⋮⋮ grip or Alt+Shift+arrows.
+  Reorder/nest by dragging the ⋮⋮ grip or Alt+Shift+arrows. **Copy / paste** a task with its
+  subtasks: right-click menu or Ctrl/Cmd+C / V on the hovered row (a message confirms it).
 - **Task dialog**: name, **Planned** box and **Actual** box (weekday-only pickers; each End Date
   is disabled until its Start Date is set), **Owner** (one name, suggestions from names already
   used; also in the bar tooltip), "Is Blocked By" / "Is Blocking" links, priority
@@ -108,6 +110,7 @@ it was last decided; a changed decision is overwritten here and in its spec (see
 
 | Date       | Area                 | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Spec                                                                                      |
 | ---------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 2026-11-30 | Copy / paste tasks   | **Right-click a task row → Copy / Paste as Subtask; the "+" row → Paste**; or **Ctrl/Cmd+C / V on the hovered row** (focused row after keyboard use). Copies the task **with all subtasks**, only **name, planned start/end, owner, priority**. Paste on a task → **its last subtask**; on "+" → **new task at the end**. Kept **inside the app** (this tab) until the next Copy. **Short message** at the bottom of the task panel (~3 s), **pasted rows flash**. **Task list only** (not bars); phones: **long-press where the browser allows** (not iPhone/iPad).                                     | [copy-paste-tasks](specs/copy-paste-tasks.md)                                             |
 | 2026-11-28 | Spreadsheet copy     | **"Spreadsheet"** button right of Validate in the JSON Editor → **read-only table** of the editor's text + **Copy Table** (formatted table and tab-separated text) + Back to JSON. Columns: Task Id (**outline 1, 1.1, 1.1.1…**), Task Name, Planned Start/End, Actual Start/End, **Status** (Not Started / In Progress = actual start only / Completed = both), **Owner**, Is Blocked By, Is Blocking, Priority, Remarks; plus **title, description and a milestones table** in the same copy. **Parents' dates come from their subtasks**; a parent's Actual End only once every subtask is Completed. | [spreadsheet-copy](specs/spreadsheet-copy.md)                                             |
 | 2026-11-28 | Positioning          | Docs, code comments **and UI labels** describe the app on its own terms and **name no other products** (hence "Spreadsheet", not a product name, in the JSON Editor). Scheduling questions the written rules don't cover go to the owner.                                                                                                                                                                                                                                                                                                                                                                | —                                                                                         |
 | 2026-11-26 | Milestone order      | The Milestones dialog **re-sorts by date as soon as a date is picked or cleared**; a **cleared** one goes to the **bottom**. Same-day milestones **keep their order** (the one just dated goes after the others); **Save keeps the dialog's order**. A moved row is **scrolled into view and flashes** the accent tint (~1.5 s).                                                                                                                                                                                                                                                                         | [milestone-auto-sort](specs/milestone-auto-sort.md)                                       |
@@ -158,12 +161,13 @@ it was last decided; a changed decision is overwritten here and in its spec (see
 | Arrows                    | `features/timeline/arrows.ts` (routing), `DependencyArrows.tsx` (SVG)                                                                                                                           |
 | Bar drag                  | `features/timeline/useBarDrag.ts`, command `shiftTaskDates`                                                                                                                                     |
 | Commands (undo)           | `store/commands/*` — `{ label, apply(draft) }`, immer patches                                                                                                                                   |
-| UI-only state             | `store/uiStore.ts` (open dialog), `store/viewStore.ts` (view mode, actual dates, critical, busy)                                                                                                |
+| UI-only state             | `store/uiStore.ts` (open dialog, copied tasks, notice), `store/viewStore.ts` (view mode, actual dates, critical, busy)                                                                          |
 | Totals / milestone count  | `domain/summary.ts` (`projectSummary`, `milestoneSummary`), `features/workspace/ProjectTotals.tsx`, `MilestonesTool.tsx`, `summaryLabels.ts`                                                    |
 | Focus-ring modality       | `utils/inputModality.ts` (installed in `main.tsx`) + the `data-input` rules in `styles/global.css`                                                                                              |
 | Task panel width          | `features/workspace/panelWidth.ts` (limits, keys), `PanelDivider.tsx`, `viewStore.taskPanelWidth`                                                                                               |
 | Milestone order           | `domain/milestones.ts` (`sortByDate`, `placeByDate`, `sameMilestones`), `features/dialogs/MilestonesDialog.tsx` (flash, scroll, announcement)                                                   |
 | Owner suggestions         | `domain/owners.ts` (`ownerNames`), the `<datalist>` in `features/dialogs/TaskDialog.tsx`                                                                                                        |
+| Copy / paste tasks        | `domain/taskCopy.ts` (`copyTasks`, `pastedTasks`), command `pasteTasks`, `features/tasks/useTaskClipboard.ts`, `RowMenu.tsx`, `clipboardMessages.ts`, `features/workspace/TaskNotice.tsx`       |
 | Spreadsheet copy          | `domain/taskTable.ts` (`taskTable`, `taskStatus`), `io/spreadsheet.ts` (`projectSheet`, `sheetHtml`, `sheetText`), `io/clipboard.ts` (`copyFormatted`), `features/dialogs/SpreadsheetTable.tsx` |
 | JSON Editor               | `features/dialogs/JsonEditorDialog.tsx`, `io/projectFile.ts` (`parseProjectFile`, `jsonErrorLocation`), command `saveProjectJson`                                                               |
 | New button                | `features/header/FileActions.tsx`, `features/dialogs/NewProjectDialogs.tsx`, command `clearProject`                                                                                             |
@@ -242,6 +246,10 @@ it was last decided; a changed decision is overwritten here and in its spec (see
 - `useVirtualizer` triggers `react-hooks/incompatible-library`; it's disabled with a comment
   (the project doesn't use the React Compiler).
 
+- **A dismissing click must not act**: closing the row menu with a click on a task row also
+  opened that task's dialog until `RowMenu` swallowed the click that follows an outside press
+  (PR #21). Any new popup over the task list needs the same.
+
 - **`hidden` loses to a class that sets `display`**: the JSON text box (`display: block`) stayed
   visible under the table view until `.editor[hidden] { display: none }` was added (PR #20).
 - **Writing HTML to the clipboard**: the spreadsheet copy sets both types in a `copy` event fired
@@ -299,6 +307,12 @@ it was last decided; a changed decision is overwritten here and in its spec (see
   temporary Playwright script (visible headless browser). Pin the clock to a weekday to see
   today's highlight.
 
+- **The browser pane's ref clicks scroll the workspace sideways**: clicking by `ref` calls
+  `scrollIntoView({ inline: 'center' })` on the element first, so a pinned task-panel button
+  drags the timeline to it. It looked like the right-click menu moved the timeline (PR #21).
+  Click by coordinates (after a screenshot) when checking sideways movement; Playwright's own
+  clicks scroll only when the element is off screen.
+
 - Playwright reuses a server already listening on port 4173 (`reuseExistingServer` locally), so
   a `preview` server left running from the browser pane makes e2e run against **that old
   build**. Stop it first — especially when checking that a new test fails without the fix.
@@ -335,19 +349,20 @@ write`, `id-token: write`. A new workflow or job starts from `contents: read` an
 
 Roughly in the order they'd make sense; confirm with the owner before starting.
 
-| Candidate                                                 | Notes                                                                                                                                                                         |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Auto-scheduling** (blocked tasks follow their blockers) | Offered after PR #6. Today nothing moves automatically; broken links just turn amber. Needs a decision on manual vs auto tasks (roadmap 2.5) — see `scheduling-engine` skill. |
-| Horizontal auto-scroll while dragging a bar               | Row drags auto-scroll vertically; bar drags don't scroll sideways yet.                                                                                                        |
-| Touch: drag a bar's body                                  | On phones the body scrolls the timeline; edge handles and row grips work by touch.                                                                                            |
-| Drag-to-link between bars (1.9)                           | Links are edited in the dialog only.                                                                                                                                          |
-| Project list / switch UI (0.4)                            | Storage supports several projects; the UI shows one, and New empties it.                                                                                                      |
-| Light/dark toggle (1.12)                                  | Follows the OS today.                                                                                                                                                         |
-| Milestones dialog opens at the bottom                     | With more rows than fit, focus on "Add Milestone" scrolls the dialog to the end. Focusing the first row, or the button above the table, would open at the top.                |
-| Milestones date picker on phones                          | The date column is ~106 px at 375 px, so the calendar scrolls sideways (only ~3 weekdays show). Stacking each row (name above date) on phones would fit it.                   |
-| Resources (Phase 3) vs Owner                              | Owner is free text on each task. A people list / workload view should decide whether owners become resources.                                                                 |
-| Baselines (2.6) / variance                                | Overlaps with planned vs actual — decide how they relate before building.                                                                                                     |
-| Search / filter / group (4.2), PWA (4.6)                  | Phase 4.                                                                                                                                                                      |
+| Candidate                                                 | Notes                                                                                                                                                                                                |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Auto-scheduling** (blocked tasks follow their blockers) | Offered after PR #6. Today nothing moves automatically; broken links just turn amber. Needs a decision on manual vs auto tasks (roadmap 2.5) — see `scheduling-engine` skill.                        |
+| Horizontal auto-scroll while dragging a bar               | Row drags auto-scroll vertically; bar drags don't scroll sideways yet.                                                                                                                               |
+| Touch: drag a bar's body                                  | On phones the body scrolls the timeline; edge handles and row grips work by touch.                                                                                                                   |
+| Drag-to-link between bars (1.9)                           | Links are edited in the dialog only.                                                                                                                                                                 |
+| Copy / paste: iPhone and iPad, more                       | iOS Safari has no long-press menu for pages, so copy/paste isn't available there; a ⋯ row button would add it. Cut, copying several tasks, pasting into another tab and copying links were left out. |
+| Project list / switch UI (0.4)                            | Storage supports several projects; the UI shows one, and New empties it.                                                                                                                             |
+| Light/dark toggle (1.12)                                  | Follows the OS today.                                                                                                                                                                                |
+| Milestones dialog opens at the bottom                     | With more rows than fit, focus on "Add Milestone" scrolls the dialog to the end. Focusing the first row, or the button above the table, would open at the top.                                       |
+| Milestones date picker on phones                          | The date column is ~106 px at 375 px, so the calendar scrolls sideways (only ~3 weekdays show). Stacking each row (name above date) on phones would fit it.                                          |
+| Resources (Phase 3) vs Owner                              | Owner is free text on each task. A people list / workload view should decide whether owners become resources.                                                                                        |
+| Baselines (2.6) / variance                                | Overlaps with planned vs actual — decide how they relate before building.                                                                                                                            |
+| Search / filter / group (4.2), PWA (4.6)                  | Phase 4.                                                                                                                                                                                             |
 
 **Known technical debt**
 

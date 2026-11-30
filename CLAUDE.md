@@ -79,7 +79,8 @@ src/
   features/
     header/      Title + description (edited in place), New/Import/Export/JSON Editor, undo/redo
                  + shortcuts.
-    tasks/       Left panel: nested task list, expand/collapse, row actions, drag/keyboard moves.
+    tasks/       Left panel: nested task list, expand/collapse, row actions, drag/keyboard moves,
+                 copy/paste (row menu, Ctrl/Cmd+C / V).
     dialogs/     Task, delete, milestones, import, new-project and JSON editor dialogs; AppDialogs
                  shows the one in uiStore.
     timeline/    Right panel: weekday scale, date header, bars (drag/resize), arrows, actual line.

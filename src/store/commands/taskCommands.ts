@@ -2,6 +2,7 @@ import type { Draft } from 'immer';
 import { newId } from '../../domain/ids';
 import { planMove, type DropPlacement } from '../../domain/move';
 import { createTask, type TaskFields } from '../../domain/project';
+import { pastedTasks, type CopiedTasks } from '../../domain/taskCopy';
 import { ownSpan, shiftSpan, type DragMode } from '../../domain/taskDates';
 import { childrenByParent, descendantIds, insertionIndexForChild } from '../../domain/tree';
 import type { Project } from '../../domain/types';
@@ -87,6 +88,28 @@ export function updateTask(id: string, fields: TaskFields, links: TaskLinks = {}
       else delete task.notes;
       if (fields.owner) task.owner = fields.owner;
       else delete task.owner;
+    },
+  };
+}
+
+/**
+ * Pastes copied tasks as new tasks: at the end of the list, or — with `parentId` — as that task's
+ * last subtask, expanding it. `ids` (one per copied task) lets the caller find the new tasks.
+ */
+export function pasteTasks(
+  copied: CopiedTasks,
+  parentId: string | null,
+  ids: readonly string[] = copied.map(() => newId()),
+): Command {
+  return {
+    label: 'Paste Task',
+    apply: (project) => {
+      if (copied.length === 0 || (parentId !== null && !project.tasks[parentId])) return;
+      const tasks = pastedTasks(copied, parentId, ids);
+      const index = insertionIndexForChild(project, parentId);
+      for (const task of tasks) project.tasks[task.id] = task;
+      project.taskOrder.splice(index, 0, ...tasks.map((task) => task.id));
+      if (parentId !== null) delete project.tasks[parentId]!.collapsed;
     },
   };
 }

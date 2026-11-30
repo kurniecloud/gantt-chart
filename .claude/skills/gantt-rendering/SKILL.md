@@ -125,6 +125,17 @@ are drawn. Never read layout inside scroll handlers; derive everything from the 
   `shiftSpan()` and a floating date label; pointer-up dispatches **one** `shiftTaskDates`; the
   following click is suppressed (`wasDrag()`); Esc cancels. Planned dates only.
 
+## Copy and paste (task list)
+
+`tasks/useTaskClipboard.ts` (spec `docs/specs/copy-paste-tasks.md`): right-click (or Shift+F10 /
+the Menu key, or a long-press where the browser fires `contextmenu`) opens `RowMenu` — drawn in
+`<body>` with a portal, because the rows' `transform` would clip a fixed element. Ctrl/Cmd+C / V
+listen on the window and act on the hovered row, or on the focused row when the last input was
+a navigation key. The copy (`domain/taskCopy.ts`, a snapshot of name, planned dates, owner and
+priority) lives in `uiStore.copiedTasks`; `pasteTasks` inserts the whole subtree as one command;
+pasted rows flash (`flashA`/`flashB`) and `TaskNotice` shows the message. A click that dismisses
+the menu is swallowed, so it can't also open the task it lands on.
+
 ## Actual dates line
 
 `effectiveSpans(project, 'actual', today)` (in-progress tasks run to today); drawn as a 4 px
