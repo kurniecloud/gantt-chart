@@ -160,7 +160,11 @@ export function useTaskClipboard({ rows, listRef, revealRow }: Options) {
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (isNavigationKey(event)) {
-        if (listRef.current?.contains(event.target as Node)) lastUsed.current = 'list-keys';
+        // The target can be the window itself (a key event dispatched on it), which isn't a Node.
+        const { target } = event;
+        if (target instanceof Node && listRef.current?.contains(target)) {
+          lastUsed.current = 'list-keys';
+        }
         return;
       }
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;

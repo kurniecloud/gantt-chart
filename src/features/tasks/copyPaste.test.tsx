@@ -329,4 +329,19 @@ describe('copy and paste tasks', () => {
       }
     });
   });
+
+  it('ignores key events dispatched on the window itself (not a page element)', () => {
+    setup();
+    // An exception in a listener doesn't reach fireEvent's caller: jsdom reports it on window.
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => errors.push(event.error);
+    window.addEventListener('error', onError);
+    try {
+      fireEvent.keyDown(window, { key: 'Escape' });
+      fireEvent.keyDown(window, { key: 'c', ctrlKey: true });
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(errors).toEqual([]);
+  });
 });

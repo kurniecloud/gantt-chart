@@ -58,7 +58,8 @@ export function RowMenu({ label, x, y, items, onClose }: RowMenuProps) {
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
-      if (menuRef.current?.contains(event.target as Node)) return;
+      const { target } = event;
+      if (target instanceof Node && menuRef.current?.contains(target)) return;
       onClose(false);
       // Like the system's own menus, a click elsewhere only closes the menu: it doesn't also
       // open the task row (or press the button) it lands on.

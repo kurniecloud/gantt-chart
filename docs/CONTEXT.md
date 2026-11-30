@@ -15,7 +15,7 @@ and the why. Last updated: 2026-12-01, PR #22 (copy and paste fixes).
 | Live site      | https://kurniecloud.github.io/gantt-chart/ (deployed by `.github/workflows/deploy.yml` on `main`)                                               |
 | Product owner  | GitHub user **kurniecloud** — sets priorities, answers design questions, merges PRs                                                             |
 | Stack          | Vite 8 · React 19 · TypeScript 6 (strict) · Zustand 5 + immer 11 · `@tanstack/react-virtual` 3 · `react-day-picker` 10 · `date-fns` 4 · `idb` 8 |
-| Tests          | Vitest 5 + Testing Library (534 tests, 40 files) · Playwright 1.64 Chromium (42 e2e)                                                            |
+| Tests          | Vitest 5 + Testing Library (535 tests, 40 files) · Playwright 1.64 Chromium (42 e2e)                                                            |
 | Runtime        | Node 26 LTS (`.nvmrc`), npm 11                                                                                                                  |
 | Schema version | **5** (`src/domain/project.ts`, migrations in `src/persistence/migrations.ts`)                                                                  |
 | Bundle         | ~426 KB JS / 134 KB gzipped (PR #22)                                                                                                            |
@@ -256,6 +256,9 @@ it was last decided; a changed decision is overwritten here and in its spec (see
   pointer onto a row right before the key, so they couldn't catch it — test the still pointer.
 - **The task panel's empty space** below the "+" row is part of `.taskColumn`, not the list:
   right-clicks there showed the browser's menu until it was made the bottom area (PR #22).
+- **An event's target can be `window`**, which isn't a `Node`: the drag tests press Esc on
+  `window`, and `list.contains(event.target)` threw. Check `target instanceof Node` before
+  `contains` (PR #22, caught by CI).
 - **Listen on the window in the capture phase** for page-wide shortcuts and `contextmenu`:
   "allow right-click / copy" extensions stop these events at `document`, before React's root.
 
@@ -290,6 +293,10 @@ it was last decided; a changed decision is overwritten here and in its spec (see
   macOS's. A test that assumed a name fits at a fixed width passed locally and failed in CI
   (PR #16); it now measures the overflow (`scrollWidth - clientWidth`) and widens by that. To
   check locally, inject a wide font (e.g. Verdana with letter-spacing) with `addInitScript`.
+- **Judge a test run by its exit code, not the "Tests … passed" line.** An exception thrown in
+  an event listener doesn't fail any test, but Vitest reports it under "Unhandled Errors"
+  ("Errors 2 errors") and exits 1, so CI fails. Filtering the output to the Tests line hid
+  this locally in PR #22.
 - Run unit tests in several timezones (CI does UTC-8 and UTC+9; locally also UTC, UTC+14).
 - An `<input>` with a `list` (the Owner box's suggestions) has the **combobox** role, not
   textbox: query it as `getByRole('combobox', { name: 'Owner' })`.
