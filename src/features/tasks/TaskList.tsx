@@ -7,9 +7,12 @@ import { childrenByParent, type TaskRow as TaskRowData } from '../../domain/tree
 import { moveTask } from '../../store/commands/taskCommands';
 import { useProjectStore } from '../../store/projectStore';
 import { useUiStore } from '../../store/uiStore';
+import { isMac } from '../../utils/platform';
+import { RowMenu, type RowMenuItem } from './RowMenu';
 import styles from './TaskList.module.css';
 import { TaskRow } from './TaskRow';
 import { useRowDrag } from './useRowDrag';
+import { useTaskClipboard, type RowTarget } from './useTaskClipboard';
 
 type TaskListProps = {
   rows: TaskRowData[];
@@ -39,6 +42,7 @@ export function TaskList({
   const dispatch = useProjectStore((s) => s.dispatch);
   const setCollapsed = useProjectStore((s) => s.setCollapsed);
   const openDialog = useUiStore((s) => s.openDialog);
+  const canPaste = useUiStore((s) => s.copiedTasks !== null);
   const listRef = useRef<HTMLUListElement>(null);
   const setSize = rows.length + 1;
 
@@ -87,6 +91,49 @@ export function TaskList({
     attempt(5);
   };
 
+  const { menu, setMenu, flash, copy, paste, listHandlers, onRowKeyDown } = useTaskClipboard({
+    rows,
+    listRef,
+    revealRow: (index, focus) => (focus ? focusRow(index) : scrollToRow(index)),
+  });
+
+  /** Closes the row menu; `refocus` puts focus back on the row it was opened for. */
+  const closeMenu = useCallback(
+    (refocus: boolean) => {
+      if (refocus && menu) {
+        const selector =
+          menu.target.kind === 'task'
+            ? `[data-task-name="${menu.target.id}"]`
+            : `[data-row-index="${rows.length}"] [data-row-focus]`;
+        listRef.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+      }
+      setMenu(null);
+    },
+    [menu, rows.length, setMenu],
+  );
+
+  const menuItems = (target: RowTarget): RowMenuItem[] => {
+    const [mod, keyMod] = isMac ? ['⌘', 'Meta+'] : ['Ctrl+', 'Control+'];
+    const pasteItem = (label: string): RowMenuItem => ({
+      label,
+      shortcut: `${mod}V`,
+      keyshortcuts: `${keyMod}V`,
+      disabled: !canPaste,
+      onSelect: (viaKeyboard) => paste(target, viaKeyboard),
+    });
+    if (target.kind === 'end') return [pasteItem('Paste')];
+    return [
+      {
+        label: 'Copy',
+        shortcut: `${mod}C`,
+        keyshortcuts: `${keyMod}C`,
+        disabled: false,
+        onSelect: () => copy(target.id),
+      },
+      pasteItem('Paste as Subtask'),
+    ];
+  };
+
   useEffect(() => {
     const id = focusAfterMove.current;
     if (!id) return;
@@ -116,6 +163,7 @@ export function TaskList({
   const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
     const target = event.target as HTMLElement;
     if (!target.matches('[data-row-focus]')) return;
+    if (onRowKeyDown(event)) return;
     const index = Number(target.closest<HTMLElement>('[data-row-index]')?.dataset.rowIndex);
     const row = rows[index];
 
@@ -159,88 +207,101 @@ export function TaskList({
   };
 
   return (
-    <ul
-      ref={listRef}
-      className={styles.list}
-      aria-label="Tasks"
-      style={{ height: totalHeight }}
-      onKeyDown={onKeyDown}
-    >
-      {virtualRows.map(({ index, top }) => {
-        const row = rows[index];
-        if (!row) {
-          return (
-            <li
-              key="add-task"
-              className={`${styles.row} ${styles.addRow}`}
-              aria-posinset={index + 1}
-              aria-setsize={setSize}
-              data-row-index={index}
-              style={{ transform: `translateY(${top}px)` } as CSSProperties}
-              onClick={addTask}
-            >
-              <IconButton
-                label="Add Task"
-                className={styles.addButton}
-                data-row-focus=""
-                onClick={(e) => {
-                  e.stopPropagation();
-                  addTask();
-                }}
+    <>
+      <ul
+        ref={listRef}
+        className={styles.list}
+        aria-label="Tasks"
+        style={{ height: totalHeight }}
+        onKeyDown={onKeyDown}
+        {...listHandlers}
+      >
+        {virtualRows.map(({ index, top }) => {
+          const row = rows[index];
+          if (!row) {
+            return (
+              <li
+                key="add-task"
+                className={`${styles.row} ${styles.addRow}`}
+                aria-posinset={index + 1}
+                aria-setsize={setSize}
+                data-row-index={index}
+                style={{ transform: `translateY(${top}px)` } as CSSProperties}
+                onClick={addTask}
               >
-                <PlusIcon />
-              </IconButton>
-            </li>
+                <IconButton
+                  label="Add Task"
+                  className={styles.addButton}
+                  data-row-focus=""
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    addTask();
+                  }}
+                >
+                  <PlusIcon />
+                </IconButton>
+              </li>
+            );
+          }
+          const span = spans.get(row.id);
+          return (
+            <TaskRow
+              key={row.id}
+              id={row.id}
+              name={tasks[row.id]?.name ?? ''}
+              days={span ? spanWeekdays(span) : null}
+              priority={tasks[row.id]?.priority}
+              index={index}
+              setSize={setSize}
+              top={top}
+              depth={row.depth}
+              hasChildren={row.hasChildren}
+              expanded={row.expanded}
+              onToggle={onToggle}
+              onEdit={onEdit}
+              onAddSubtask={onAddSubtask}
+              onDelete={onDelete}
+              onGripPointerDown={onGripPointerDown}
+              dragging={drag?.taskId === row.id}
+              flash={flash?.ids.has(row.id) ? (flash.count % 2 ? 'a' : 'b') : undefined}
+            />
           );
-        }
-        const span = spans.get(row.id);
-        return (
-          <TaskRow
-            key={row.id}
-            id={row.id}
-            name={tasks[row.id]?.name ?? ''}
-            days={span ? spanWeekdays(span) : null}
-            priority={tasks[row.id]?.priority}
-            index={index}
-            setSize={setSize}
-            top={top}
-            depth={row.depth}
-            hasChildren={row.hasChildren}
-            expanded={row.expanded}
-            onToggle={onToggle}
-            onEdit={onEdit}
-            onAddSubtask={onAddSubtask}
-            onDelete={onDelete}
-            onGripPointerDown={onGripPointerDown}
-            dragging={drag?.taskId === row.id}
+        })}
+        {drag?.lineTop !== undefined && (
+          <li
+            aria-hidden="true"
+            className={styles.dropLine}
+            data-invalid={drag.reason ? true : undefined}
+            style={{ top: drag.lineTop, '--depth': drag.lineDepth } as CSSProperties}
           />
-        );
-      })}
-      {drag?.lineTop !== undefined && (
-        <li
-          aria-hidden="true"
-          className={styles.dropLine}
-          data-invalid={drag.reason ? true : undefined}
-          style={{ top: drag.lineTop, '--depth': drag.lineDepth } as CSSProperties}
+        )}
+        {drag?.intoIndex !== undefined && (
+          <li
+            aria-hidden="true"
+            className={styles.dropInto}
+            data-invalid={drag.reason ? true : undefined}
+            style={{ top: drag.intoIndex * rowHeight, height: rowHeight }}
+          />
+        )}
+        {drag?.reason && (
+          <li
+            role="status"
+            className={styles.dropReason}
+            style={{ top: (drag.lineTop ?? (drag.intoIndex! + 1) * rowHeight) + 4 }}
+          >
+            {drag.reason}
+          </li>
+        )}
+      </ul>
+      {menu && (
+        <RowMenu
+          label={menu.target.kind === 'task' ? (tasks[menu.target.id]?.name ?? '') : 'Add Task'}
+          x={menu.x}
+          y={menu.y}
+          items={menuItems(menu.target)}
+          onClose={closeMenu}
         />
       )}
-      {drag?.intoIndex !== undefined && (
-        <li
-          aria-hidden="true"
-          className={styles.dropInto}
-          data-invalid={drag.reason ? true : undefined}
-          style={{ top: drag.intoIndex * rowHeight, height: rowHeight }}
-        />
-      )}
-      {drag?.reason && (
-        <li
-          role="status"
-          className={styles.dropReason}
-          style={{ top: (drag.lineTop ?? (drag.intoIndex! + 1) * rowHeight) + 4 }}
-        >
-          {drag.reason}
-        </li>
-      )}
-    </ul>
+    </>
   );
 }

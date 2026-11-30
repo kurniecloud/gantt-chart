@@ -221,3 +221,37 @@
     opacity: 1;
   }
 }
+
+/*
+ * Rows that were just pasted: tinted, then fading out. Two identical animations so that another
+ * paste restarts the flash (a changed animation name restarts it).
+ */
+.flashA {
+  animation: pasted-a 1.5s ease-out;
+}
+
+.flashB {
+  animation: pasted-b 1.5s ease-out;
+}
+
+@keyframes pasted-a {
+  0%,
+  50% {
+    background-color: var(--color-accent-soft);
+  }
+
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes pasted-b {
+  0%,
+  50% {
+    background-color: var(--color-accent-soft);
+  }
+
+  100% {
+    background-color: transparent;
+  }
+}

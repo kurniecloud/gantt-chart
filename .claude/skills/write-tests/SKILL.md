@@ -69,6 +69,10 @@ are manually dated (`mode: 'manual'`) with no dates, top-level unless `parent` i
   `clipboard-read`/`clipboard-write`, record what the app wrote from a `copy` listener on
   `window`, and read the plain text back with `navigator.clipboard.readText()` (see the
   spreadsheet test in `features.spec.ts`).
+- Text selection in jsdom: `selection.addRange()` is ignored while a selection already exists
+  (earlier clicks leave one) — call `removeAllRanges()` first. Role queries take no `exact`
+  option (a string name already matches exactly); Vitest doesn't type-check, so run
+  `npm run typecheck`.
 - Run tests in a second timezone in CI (`TZ=America/Los_Angeles` and `TZ=Asia/Tokyo`) to
   catch date bugs.
 

@@ -93,7 +93,7 @@ picked or cleared row goes) in `src/domain/milestones.ts`; arrow routing in
 `src/features/timeline/arrows.ts`.
 
 UI-only state that must never be saved or undone lives in `src/store/uiStore.ts` (which dialog
-is open) and `src/store/viewStore.ts` (Daily/Weekly, task panel width, Actual Dates and Critical Path toggles,
+is open, the tasks Copy took and the short notice under the task panel) and `src/store/viewStore.ts` (Daily/Weekly, task panel width, Actual Dates and Critical Path toggles,
 recalculating). Whether the user is using the keyboard (for focus rings) is tracked by
 `src/utils/inputModality.ts`. Expand/collapse is saved with the project (`Task.collapsed`) but
 applied with `setCollapsed()`, outside undo history.

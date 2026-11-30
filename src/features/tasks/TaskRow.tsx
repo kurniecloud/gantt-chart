@@ -27,6 +27,8 @@ type TaskRowProps = {
   onGripPointerDown: (id: string, event: PointerEvent) => void;
   /** This row is the one being dragged. */
   dragging: boolean;
+  /** Just pasted: tint the row for a moment ('a'/'b' alternate so a new paste restarts it). */
+  flash?: 'a' | 'b';
 };
 
 function stop(action: () => void) {
@@ -53,10 +55,13 @@ export const TaskRow = memo(function TaskRow({
   onDelete,
   onGripPointerDown,
   dragging,
+  flash,
 }: TaskRowProps) {
   return (
     <li
-      className={styles.row}
+      className={[styles.row, flash && (flash === 'a' ? styles.flashA : styles.flashB)]
+        .filter(Boolean)
+        .join(' ')}
       aria-level={depth + 1}
       aria-posinset={index + 1}
       aria-setsize={setSize}

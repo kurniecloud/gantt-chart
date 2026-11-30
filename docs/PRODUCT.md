@@ -30,7 +30,8 @@ Specs: 1.1–1.6, 1.10 [task-list-and-timeline](specs/task-list-and-timeline.md)
 [end-date-needs-start](specs/end-date-needs-start.md) · 1.19 [task-remarks](specs/task-remarks.md) · 1.20
 [new-project](specs/new-project.md) · 1.21 [json-editor](specs/json-editor.md) · 1.22 [task-owner](specs/task-owner.md) · 1.23
 [resizable-task-panel](specs/resizable-task-panel.md) · 1.24 [milestone-auto-sort](specs/milestone-auto-sort.md) · 1.25
-[spreadsheet-copy](specs/spreadsheet-copy.md).
+[spreadsheet-copy](specs/spreadsheet-copy.md) · 1.26
+[copy-paste-tasks](specs/copy-paste-tasks.md).
 
 | #    | Feature                                                                                                                                        | Status |
 | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -59,6 +60,7 @@ Specs: 1.1–1.6, 1.10 [task-list-and-timeline](specs/task-list-and-timeline.md)
 | 1.23 | Resizable task panel: drag the divider from 320 px up to half the window (remembered per browser)                                              | ✅     |
 | 1.24 | Milestones dialog keeps its rows in date order as dates are picked or cleared (cleared → bottom)                                               | ✅     |
 | 1.25 | Spreadsheet copy: the JSON Editor shows the project as a table (tasks with outline Ids and status, milestones) and copies it for a spreadsheet | ✅     |
+| 1.26 | Copy and paste a task with its subtasks: right-click menu or Ctrl/Cmd+C / V on the hovered row; paste as a subtask or at the end               | ✅     |
 
 ## Phase 2 — Advanced scheduling
 
