@@ -2,6 +2,9 @@ import type { CopiedTasks } from '../../domain/taskCopy';
 
 export const NOTHING_TO_PASTE = 'Nothing to paste: copy a task first.';
 
+/** Ctrl/Cmd+C on the "+" row or the empty space below it. */
+export const POINT_AT_A_TASK = 'Point at a task to copy it.';
+
 /** "“Test” and 4 subtasks", "“Test” and 1 subtask" or just "“Test”". */
 function what(copied: CopiedTasks): string {
   const subtasks = copied.length - 1;

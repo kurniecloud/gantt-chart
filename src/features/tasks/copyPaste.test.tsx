@@ -260,4 +260,88 @@ describe('copy and paste tasks', () => {
     act(() => vi.advanceTimersByTime(200));
     expect(notice()).toHaveTextContent('');
   });
+
+  describe('as reported in Chrome (browser menu, shortcut did nothing)', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    });
+
+    /** Real browsers can say what is under a point; jsdom can't, so stand in for it. */
+    const pointerOverElement = (element: Element) =>
+      Object.defineProperty(document, 'elementFromPoint', {
+        value: () => element,
+        configurable: true,
+      });
+
+    it('treats the empty space below the "+" row as the "+" row', async () => {
+      const user = setup();
+      fireEvent.pointerOver(rowOf('Build'));
+      press('c');
+      const panelSpace = screen.getByRole('list', { name: 'Tasks' }).parentElement!;
+
+      const menu = rightClick(panelSpace);
+      expect(menu).toHaveAccessibleName('Add Task');
+      await user.click(within(menu).getByRole('menuitem', { name: 'Paste' }));
+      expect(outline().slice(-2)).toEqual(['Build@1', 'Design UI@2']);
+
+      fireEvent.pointerOver(panelSpace);
+      press('v');
+      expect(outline()).toHaveLength(9);
+      expect(outline().slice(-2)).toEqual(['Build@1', 'Design UI@2']);
+    });
+
+    it('acts on the row under a still pointer after rows moved, not on the focused "+" button', async () => {
+      const user = setup();
+      // Add a task with the dialog: typing in it, then Enter, returns focus to "+".
+      await user.click(screen.getByRole('button', { name: 'Add Task' }));
+      await user.keyboard('Deploy{Enter}');
+      expect(screen.getByRole('button', { name: 'Add Task' })).toHaveFocus();
+      // The pointer last entered the "+" row, but "Deploy" now sits under it.
+      pointerOverElement(nameButton('Deploy'));
+      press('c');
+      expect(notice()).toHaveTextContent('Copied “Deploy”.');
+    });
+
+    it('says what to do when Ctrl/Cmd+C is pressed over the "+" row', () => {
+      setup();
+      fireEvent.pointerOver(addRow());
+      press('c');
+      expect(notice()).toHaveTextContent('Point at a task to copy it.');
+      expect(useUiStore.getState().copiedTasks).toBeNull();
+    });
+
+    it('still works when something on the page stops the events before the app sees them', async () => {
+      const user = setup();
+      // What "allow right-click / copy" extensions do.
+      const stop = (event: Event) => event.stopPropagation();
+      document.addEventListener('contextmenu', stop, true);
+      document.addEventListener('keydown', stop, true);
+      try {
+        const menu = rightClick(rowOf('Test'));
+        await user.click(within(menu).getByRole('menuitem', { name: 'Copy' }));
+        expect(notice()).toHaveTextContent('Copied “Test” and 2 subtasks.');
+        fireEvent.pointerOver(rowOf('Build'));
+        press('v');
+        expect(notice()).toHaveTextContent('Pasted “Test” and 2 subtasks under “Build”.');
+      } finally {
+        document.removeEventListener('contextmenu', stop, true);
+        document.removeEventListener('keydown', stop, true);
+      }
+    });
+  });
+
+  it('ignores key events dispatched on the window itself (not a page element)', () => {
+    setup();
+    // An exception in a listener doesn't reach fireEvent's caller: jsdom reports it on window.
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => errors.push(event.error);
+    window.addEventListener('error', onError);
+    try {
+      fireEvent.keyDown(window, { key: 'Escape' });
+      fireEvent.keyDown(window, { key: 'c', ctrlKey: true });
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(errors).toEqual([]);
+  });
 });

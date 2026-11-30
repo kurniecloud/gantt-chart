@@ -91,7 +91,7 @@ export function TaskList({
     attempt(5);
   };
 
-  const { menu, setMenu, flash, copy, paste, listHandlers, onRowKeyDown } = useTaskClipboard({
+  const { menu, setMenu, flash, copy, paste, onRowKeyDown } = useTaskClipboard({
     rows,
     listRef,
     revealRow: (index, focus) => (focus ? focusRow(index) : scrollToRow(index)),
@@ -214,7 +214,6 @@ export function TaskList({
         aria-label="Tasks"
         style={{ height: totalHeight }}
         onKeyDown={onKeyDown}
-        {...listHandlers}
       >
         {virtualRows.map(({ index, top }) => {
           const row = rows[index];

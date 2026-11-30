@@ -263,3 +263,35 @@ test('copies a task with its subtasks and pastes it by menu and by shortcut', as
   expect(box.x + box.width).toBeLessThanOrEqual(375);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test('copy and paste work right after adding a task, and in the space below the "+" row', async ({
+  page,
+}) => {
+  await page.goto('./');
+  const message = page.getByRole('status').filter({ hasText: /Copied|Pasted|Point/ });
+  await addTask(page, 'Test');
+  // Add "Build" from the "+" row and press the shortcut without moving the mouse: "Build" now
+  // sits under the pointer, while focus went back to the "+" button.
+  await page.getByRole('button', { name: 'Add Task' }).click();
+  await dialog(page).getByRole('textbox', { name: 'Task Name' }).fill('Build');
+  await page.keyboard.press('Enter');
+  await expect(dialog(page)).toBeHidden();
+  await page.keyboard.press('ControlOrMeta+c');
+  await expect(message).toHaveText('Copied “Build”.');
+
+  // The empty space below the "+" row is the bottom area: right-click and shortcut paste there.
+  const list = tasks(page);
+  const box = (await list.boundingBox())!;
+  const below = { x: box.x + 60, y: box.y + box.height + 120 };
+  await page.mouse.click(below.x, below.y, { button: 'right' });
+  await page
+    .getByRole('menu', { name: 'Add Task' })
+    .getByRole('menuitem', { name: 'Paste' })
+    .click();
+  await expect(message).toHaveText('Pasted “Build” at the end of the list.');
+  await page.mouse.move(below.x, below.y + 40);
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(taskName(page, 'Build')).toHaveCount(3);
+  await page.keyboard.press('ControlOrMeta+c');
+  await expect(message).toHaveText('Point at a task to copy it.');
+});

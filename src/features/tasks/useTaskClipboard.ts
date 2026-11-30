@@ -3,8 +3,6 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
 import { newId } from '../../domain/ids';
@@ -15,7 +13,12 @@ import { useProjectStore } from '../../store/projectStore';
 import { useUiStore } from '../../store/uiStore';
 import { isNavigationKey } from '../../utils/inputModality';
 import { hasTextSelection, isTextEntry } from '../../utils/keyboard';
-import { NOTHING_TO_PASTE, copiedMessage, pastedMessage } from './clipboardMessages';
+import {
+  NOTHING_TO_PASTE,
+  POINT_AT_A_TASK,
+  copiedMessage,
+  pastedMessage,
+} from './clipboardMessages';
 
 /** A row that copy and paste can act on: a task, or the "+" row at the end of the list. */
 export type RowTarget = { kind: 'task'; id: string } | { kind: 'end' };
@@ -35,26 +38,52 @@ type Options = {
 };
 
 /**
- * Copy and paste of tasks in the task list: the right-click menu, Ctrl/Cmd+C and Ctrl/Cmd+V on
- * the row under the mouse (or the focused row, when the keyboard was used last), the notice and
- * the flash of pasted rows.
+ * Copy and paste of tasks in the task panel: the right-click menu, Ctrl/Cmd+C and Ctrl/Cmd+V on
+ * the row under the mouse (or on the focused row right after moving through the list with the
+ * keyboard), the notice and the flash of pasted rows.
+ *
+ * The listeners sit on the window in the capture phase, so they run before anything on the page
+ * (a browser extension's listener, for one) can stop the event.
  */
 export function useTaskClipboard({ rows, listRef, revealRow }: Options) {
   const dispatch = useProjectStore((s) => s.dispatch);
   const [menu, setMenu] = useState<RowMenuState | null>(null);
   const [flash, setFlash] = useState<PasteFlash | null>(null);
+  /** Where the pointer is (viewport px), or null when it's outside the window. */
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  /** The row last entered by the pointer: the fallback where hit-testing isn't available. */
   const hovered = useRef<RowTarget | null>(null);
-  const lastInput = useRef<'pointer' | 'keyboard'>('pointer');
+  /** Whether the pointer moved after the last arrow / Tab / Home / End key in the list. */
+  const lastUsed = useRef<'pointer' | 'list-keys'>('pointer');
   const afterPaste = useRef<{ id: string; focus: boolean } | null>(null);
   const flashCount = useRef(0);
 
-  /** The row an element belongs to, if it's one of this list's rows. */
+  /**
+   * The row an element belongs to. The task panel's empty space below the rows counts as the
+   * "+" row ("the bottom area"): pasting there adds at the end.
+   */
   const targetOf = (element: EventTarget | null): RowTarget | null => {
-    if (!(element instanceof Element)) return null;
+    const list = listRef.current;
+    if (!(element instanceof Element) || !list) return null;
     const li = element.closest<HTMLElement>('[data-row-index]');
-    if (!li || !listRef.current?.contains(li)) return null;
-    const row = rows[Number(li.dataset.rowIndex)];
-    return row ? { kind: 'task', id: row.id } : { kind: 'end' };
+    if (li && list.contains(li)) {
+      const row = rows[Number(li.dataset.rowIndex)];
+      return row ? { kind: 'task', id: row.id } : { kind: 'end' };
+    }
+    const panel = list.parentElement;
+    return panel?.contains(element) && !list.contains(element) ? { kind: 'end' } : null;
+  };
+
+  /**
+   * The row under the pointer right now. Rows move under a still pointer (a row is added, a
+   * dialog closes, the list scrolls) without any pointer event, so ask the browser at key time.
+   */
+  const pointedTarget = (): RowTarget | null => {
+    const at = pointer.current;
+    if (at && typeof document.elementFromPoint === 'function') {
+      return targetOf(document.elementFromPoint(at.x, at.y));
+    }
+    return hovered.current;
   };
 
   const copy = (taskId: string) => {
@@ -85,6 +114,15 @@ export function useTaskClipboard({ rows, listRef, revealRow }: Options) {
     ui.showNotice(pastedMessage(copied, parent?.name ?? null));
   };
 
+  /** Opens the menu for `element`'s row, below the element (for the keyboard). */
+  const openMenuBelow = (element: Element) => {
+    const target = targetOf(element);
+    if (!target) return false;
+    const rect = element.getBoundingClientRect();
+    setMenu({ target, x: rect.left, y: rect.bottom });
+    return true;
+  };
+
   // Once the pasted rows are in the list, bring the pasted task into view.
   useEffect(() => {
     const pending = afterPaste.current;
@@ -97,65 +135,73 @@ export function useTaskClipboard({ rows, listRef, revealRow }: Options) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows]);
 
-  // Shortcuts work wherever focus is, so they're on the window, like Undo.
   useEffect(() => {
-    const onPointerMove = () => {
-      lastInput.current = 'pointer';
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (isNavigationKey(event)) {
-        lastInput.current = 'keyboard';
-        return;
-      }
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
-      const key = event.key.toLowerCase();
-      if (key !== 'c' && key !== 'v') return;
-      if (menu || isTextEntry(event.target) || document.querySelector('dialog[open]')) return;
-      const byKeyboard = lastInput.current === 'keyboard';
-      const target = byKeyboard ? targetOf(document.activeElement) : hovered.current;
-      if (!target) return;
-      if (key === 'c') {
-        if (target.kind !== 'task' || hasTextSelection()) return;
-        event.preventDefault();
-        copy(target.id);
-      } else {
-        event.preventDefault();
-        paste(target, byKeyboard);
-      }
-    };
-    window.addEventListener('pointermove', onPointerMove, true);
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('pointermove', onPointerMove, true);
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  });
-
-  /** Opens the menu for `element`'s row, below the row's name (for the keyboard). */
-  const openMenuBelow = (element: Element) => {
-    const target = targetOf(element);
-    if (!target) return false;
-    const rect = element.getBoundingClientRect();
-    setMenu({ target, x: rect.left, y: rect.bottom });
-    return true;
-  };
-
-  const listHandlers = {
-    onPointerOver: (event: ReactPointerEvent) => {
+    const onPointer = (event: PointerEvent) => {
+      pointer.current = { x: event.clientX ?? 0, y: event.clientY ?? 0 };
       hovered.current = targetOf(event.target);
-    },
-    onPointerLeave: () => {
-      hovered.current = null;
-    },
-    onContextMenu: (event: ReactMouseEvent) => {
+      lastUsed.current = 'pointer';
+    };
+    const onPointerOut = (event: PointerEvent) => {
+      // Left the window: no row is under the pointer any more.
+      if (!event.relatedTarget) {
+        pointer.current = null;
+        hovered.current = null;
+      }
+    };
+
+    const onContextMenu = (event: MouseEvent) => {
       const target = targetOf(event.target);
       if (!target) return;
       event.preventDefault();
       // The Menu key fires this too, with no pointer position: open under the row instead.
       if (event.clientX === 0 && event.clientY === 0) openMenuBelow(event.target as Element);
       else setMenu({ target, x: event.clientX, y: event.clientY });
-    },
-  };
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isNavigationKey(event)) {
+        // The target can be the window itself (a key event dispatched on it), which isn't a Node.
+        const { target } = event;
+        if (target instanceof Node && listRef.current?.contains(target)) {
+          lastUsed.current = 'list-keys';
+        }
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'c' && key !== 'v') return;
+      if (menu || isTextEntry(event.target) || document.querySelector('dialog[open]')) return;
+      const focused = targetOf(document.activeElement);
+      const pointed = pointedTarget();
+      const byKeyboard = lastUsed.current === 'list-keys';
+      const target = byKeyboard ? (focused ?? pointed) : (pointed ?? focused);
+      if (!target) return;
+      if (key === 'c') {
+        if (hasTextSelection()) return;
+        event.preventDefault();
+        if (target.kind === 'task') copy(target.id);
+        else useUiStore.getState().showNotice(POINT_AT_A_TASK);
+      } else {
+        event.preventDefault();
+        paste(target, byKeyboard && target === focused);
+      }
+    };
+
+    window.addEventListener('pointermove', onPointer, true);
+    window.addEventListener('pointerover', onPointer, true);
+    window.addEventListener('pointerdown', onPointer, true);
+    window.addEventListener('pointerout', onPointerOut, true);
+    window.addEventListener('contextmenu', onContextMenu, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('pointermove', onPointer, true);
+      window.removeEventListener('pointerover', onPointer, true);
+      window.removeEventListener('pointerdown', onPointer, true);
+      window.removeEventListener('pointerout', onPointerOut, true);
+      window.removeEventListener('contextmenu', onContextMenu, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  });
 
   /** Shift+F10 or the Menu key on a focused row; true when it opened the menu. */
   const onRowKeyDown = (event: ReactKeyboardEvent) => {
@@ -165,5 +211,5 @@ export function useTaskClipboard({ rows, listRef, revealRow }: Options) {
     return true;
   };
 
-  return { menu, setMenu, flash, copy, paste, listHandlers, onRowKeyDown };
+  return { menu, setMenu, flash, copy, paste, onRowKeyDown };
 }
