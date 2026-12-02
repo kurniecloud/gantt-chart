@@ -200,3 +200,73 @@ describe('taskTable', () => {
     expect(taskTable(makeProject())).toEqual([]);
   });
 });
+
+describe('taskTable durations', () => {
+  it('counts weekdays from start to end, both included, only when both dates are set', () => {
+    const rows = taskTable(
+      makeProject({
+        tasks: [
+          // Mon–Fri; actual Tue → next Mon (the weekend doesn't count).
+          {
+            id: 'A',
+            start: '2026-11-02',
+            finish: '2026-11-06',
+            actualStart: '2026-11-03',
+            actualFinish: '2026-11-09',
+          },
+          // One day; actual started, not finished.
+          { id: 'B', start: '2026-11-04', finish: '2026-11-04', actualStart: '2026-11-04' },
+          // A start only: no duration (the task list would show "(1D)").
+          { id: 'C', start: '2026-11-09' },
+          // Hand-edited: end before start, counted in order; weekend only.
+          {
+            id: 'D',
+            start: '2026-11-13',
+            finish: '2026-11-09',
+            actualStart: '2026-11-07',
+            actualFinish: '2026-11-08',
+          },
+        ],
+      }),
+    );
+    expect(pick(rows, 'plannedDays', 'actualDays')).toEqual([
+      { plannedDays: 5, actualDays: 5 },
+      { plannedDays: 1, actualDays: undefined },
+      { plannedDays: undefined, actualDays: undefined },
+      { plannedDays: 5, actualDays: 0 },
+    ]);
+  });
+
+  it('uses the dates a parent row shows: its subtasks’ span, actual end once all are done', () => {
+    const project = (lastFinish?: string) =>
+      makeProject({
+        tasks: [
+          { id: 'P' },
+          {
+            id: 'A',
+            parent: 'P',
+            start: '2026-11-02',
+            finish: '2026-11-04',
+            actualStart: '2026-11-02',
+            actualFinish: '2026-11-04',
+          },
+          {
+            id: 'B',
+            parent: 'P',
+            start: '2026-11-09',
+            finish: '2026-11-13',
+            actualStart: '2026-11-05',
+            actualFinish: lastFinish,
+          },
+        ],
+      });
+    expect(pick(taskTable(project()), 'plannedDays', 'actualDays')[0]).toEqual({
+      plannedDays: 10,
+      actualDays: undefined,
+    });
+    expect(pick(taskTable(project('2026-11-10')), 'plannedDays', 'actualDays')[0]).toEqual({
+      plannedDays: 10,
+      actualDays: 7,
+    });
+  });
+});

@@ -31,7 +31,7 @@ function cellsOf(html: string, n: number) {
 }
 
 describe('projectSheet', () => {
-  it('turns every task into the twelve columns, in task-list order', () => {
+  it('turns every task into the fourteen columns, in task-list order', () => {
     const sheet = projectSheet(project());
     expect(sheet.title).toBe('Website');
     expect(sheet.description).toBe('Relaunch');
@@ -41,8 +41,10 @@ describe('projectSheet', () => {
         'Build',
         '2026-11-02',
         '2026-11-06',
+        '5D',
         '2026-11-03',
         undefined,
+        '',
         'In Progress',
         '',
         '',
@@ -55,8 +57,10 @@ describe('projectSheet', () => {
         'Design UI',
         '2026-11-02',
         '2026-11-06',
+        '5D',
         '2026-11-03',
         undefined,
+        '',
         'In Progress',
         'Ana',
         '',
@@ -69,8 +73,10 @@ describe('projectSheet', () => {
         'Test',
         '2026-11-09',
         undefined,
+        '',
         undefined,
         undefined,
+        '',
         'Not Started',
         '',
         '1.1',
@@ -113,8 +119,14 @@ describe('sheetHtml', () => {
   });
 
   it('marks text cells as text and date cells as dates', () => {
-    const [id, name, plannedStart, , , actualEnd] = cellsOf(sheetHtml(projectSheet(project())), 5);
+    const [id, name, plannedStart, , plannedDuration, , actualEnd] = cellsOf(
+      sheetHtml(projectSheet(project())),
+      5,
+    );
     expect(id!.getAttribute('style')).toContain(`mso-number-format:'\\@'`);
+    // "5D" reads like the task list, so it stays text.
+    expect(plannedDuration!.getAttribute('style')).toContain(`mso-number-format:'\\@'`);
+    expect(plannedDuration!.textContent).toBe('5D');
     expect(name!.getAttribute('style')).toContain(`mso-number-format:'\\@'`);
     expect(plannedStart!.getAttribute('style')).toContain(`mso-number-format:'d mmm yyyy'`);
     expect(plannedStart!.textContent).toBe('2026-11-02');
@@ -156,7 +168,7 @@ describe('sheetHtml', () => {
     expect(html).not.toContain('<b>');
     expect(cellsOf(html, 0)[0]!.textContent).toBe('<img src=x onerror=alert(1)>');
     expect(cellsOf(html, 3)[1]!.textContent).toBe('A & B "quoted" <b>');
-    expect(cellsOf(html, 3)[7]!.textContent).toBe("O'Neil");
+    expect(cellsOf(html, 3)[9]!.textContent).toBe("O'Neil");
   });
 });
 
@@ -168,10 +180,10 @@ describe('sheetText', () => {
     expect(lines[2]).toBe('');
     expect(lines[3]).toBe(TASK_COLUMNS.join('\t'));
     expect(lines[4]).toBe(
-      '1\tBuild\t2026-11-02\t2026-11-06\t2026-11-03\t\tIn Progress\t\t\t\tUrgent\t',
+      '1\tBuild\t2026-11-02\t2026-11-06\t5D\t2026-11-03\t\t\tIn Progress\t\t\t\tUrgent\t',
     );
     expect(lines[5]).toBe(
-      '1.1\tDesign UI\t2026-11-02\t2026-11-06\t2026-11-03\t\tIn Progress\tAna\t\t2\tHigh\t"First line',
+      '1.1\tDesign UI\t2026-11-02\t2026-11-06\t5D\t2026-11-03\t\t\tIn Progress\tAna\t\t2\tHigh\t"First line',
     );
     expect(lines[6]).toBe('Second line"');
     expect(lines.slice(-2)).toEqual(['Milestone Name\tDate', 'Sign-off\t2026-11-13']);

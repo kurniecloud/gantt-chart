@@ -233,7 +233,9 @@ test('JSON Editor shows the project as a table and copies it for a spreadsheet',
     'sub sub test 2',
     '9 Nov 2026',
     '',
+    '', // no planned end date, so no planned duration
     '10 Nov 2026',
+    '',
     '',
     'In Progress',
     '',
@@ -242,9 +244,13 @@ test('JSON Editor shows the project as a table and copies it for a spreadsheet',
     'None',
     '',
   ]);
-  await expect(tasksTable.getByRole('row').nth(1).getByRole('cell').nth(6)).toHaveText(
+  await expect(tasksTable.getByRole('row').nth(1).getByRole('cell').nth(8)).toHaveText(
     'In Progress',
   );
+  // Durations: weekdays from start to end, both counted (Mon 2 – Fri 6 Nov; Mon 2 – Thu 5 Nov).
+  const done = tasksTable.getByRole('row').nth(4).getByRole('cell');
+  await expect(done.nth(4)).toHaveText('5D');
+  await expect(done.nth(7)).toHaveText('4D');
 
   await dialog(page).getByRole('button', { name: 'Copy Table' }).click();
   await expect(dialog(page).getByRole('status')).toHaveText(
@@ -258,8 +264,8 @@ test('JSON Editor shows the project as a table and copies it for a spreadsheet',
   expect(copied.text.split('\n').slice(0, 4)).toEqual([
     'Website',
     '',
-    'Task Id\tTask Name\tPlanned Start Date\tPlanned End Date\tActual Start Date\tActual End Date\tStatus\tOwner\tIs Blocked By\tIs Blocking\tPriority\tRemarks',
-    '1\tTest\t2026-11-02\t2026-11-09\t2026-11-02\t\tIn Progress\t\t\t\tNone\t',
+    'Task Id\tTask Name\tPlanned Start Date\tPlanned End Date\tPlanned Duration\tActual Start Date\tActual End Date\tActual Duration\tStatus\tOwner\tIs Blocked By\tIs Blocking\tPriority\tRemarks',
+    '1\tTest\t2026-11-02\t2026-11-09\t6D\t2026-11-02\t\t\tIn Progress\t\t\t\tNone\t',
   ]);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(copied.text);
 
