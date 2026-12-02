@@ -11,8 +11,10 @@ export const TASK_COLUMNS = [
   'Task Name',
   'Planned Start Date',
   'Planned End Date',
+  'Planned Duration',
   'Actual Start Date',
   'Actual End Date',
+  'Actual Duration',
   'Status',
   'Owner',
   'Is Blocked By',
@@ -45,6 +47,8 @@ export type ProjectSheet = {
 const text = (value: string, indent?: number): SheetCell =>
   indent ? { type: 'text', value, indent } : { type: 'text', value };
 const date = (value: ISODate | undefined): SheetCell => ({ type: 'date', value });
+/** A duration as the task list writes it ("5D"); empty when there is none. */
+const days = (count: number | undefined) => (count === undefined ? '' : `${count}D`);
 
 export function projectSheet(project: Project): ProjectSheet {
   return {
@@ -58,8 +62,10 @@ export function projectSheet(project: Project): ProjectSheet {
         text(row.name, row.depth),
         date(row.plannedStart),
         date(row.plannedEnd),
+        text(days(row.plannedDays)),
         date(row.actualStart),
         date(row.actualEnd),
+        text(days(row.actualDays)),
         text(STATUS_LABELS[row.status]),
         text(row.owner),
         text(row.blockedBy.join(', ')),

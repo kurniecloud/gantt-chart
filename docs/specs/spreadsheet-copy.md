@@ -1,6 +1,6 @@
 # Spec: Spreadsheet copy
 
-Status: done (PR #20).
+Status: done (PR #20; durations PR #23).
 
 The JSON Editor can show the project as a table and copy it, ready to paste into a spreadsheet
 with nothing lost: every cell lands in its own column, Task Ids and names stay exactly as typed,
@@ -8,15 +8,16 @@ dates arrive as real dates and multi-line remarks stay in one cell.
 
 ## Decisions (agreed with the product owner)
 
-| Date       | Topic        | Decision                                                                                                                                                                                                            |
-| ---------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-28 | Button       | A **"Spreadsheet"** button in the JSON Editor, **to the right of Validate**. A neutral label: UI labels, docs and code name no other products.                                                                      |
-| 2026-11-28 | What it does | The text box is replaced by a **read-only table** of the data, with a **"Copy Table"** button that puts it on the clipboard ready to paste, and **"Back to JSON"** to return to the text.                           |
-| 2026-11-28 | Task columns | Task Id, Task Name, Planned Start Date, Planned End Date, Actual Start Date, Actual End Date, Status, **Owner**, Is Blocked By, Is Blocking, Priority, Remarks (Owner sits where it is in the task dialog).         |
-| 2026-11-28 | Task Id      | Outline numbers from 1: subtasks of 1 are 1.1, 1.2…; subtasks of 1.1 are 1.1.1, 1.1.2…, to any depth.                                                                                                               |
-| 2026-11-28 | Status       | **Not Started** (default) · **In Progress** (Actual Start Date set, no Actual End Date) · **Completed** (both set).                                                                                                 |
-| 2026-11-28 | Other data   | The same copy also holds the **project title and description** (first rows, above the tasks) and a **milestones table** (Milestone Name, Date) after one blank row below the tasks. Nothing in the project is lost. |
-| 2026-11-28 | Parent rows  | A task with subtasks shows dates **calculated from its subtasks**: planned as the app shows; Actual Start = earliest subtask actual start; Actual End only once **every** subtask is Completed.                     |
+| Date       | Topic        | Decision                                                                                                                                                                                                                                                                                       |
+| ---------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-28 | Button       | A **"Spreadsheet"** button in the JSON Editor, **to the right of Validate**. A neutral label: UI labels, docs and code name no other products.                                                                                                                                                 |
+| 2026-11-28 | What it does | The text box is replaced by a **read-only table** of the data, with a **"Copy Table"** button that puts it on the clipboard ready to paste, and **"Back to JSON"** to return to the text.                                                                                                      |
+| 2026-12-03 | Task columns | Task Id, Task Name, Planned Start Date, Planned End Date, **Planned Duration**, Actual Start Date, Actual End Date, **Actual Duration**, Status, **Owner**, Is Blocked By, Is Blocking, Priority, Remarks (Owner sits where it is in the task dialog; each duration right after its end date). |
+| 2026-11-28 | Task Id      | Outline numbers from 1: subtasks of 1 are 1.1, 1.2…; subtasks of 1.1 are 1.1.1, 1.1.2…, to any depth.                                                                                                                                                                                          |
+| 2026-11-28 | Status       | **Not Started** (default) · **In Progress** (Actual Start Date set, no Actual End Date) · **Completed** (both set).                                                                                                                                                                            |
+| 2026-11-28 | Other data   | The same copy also holds the **project title and description** (first rows, above the tasks) and a **milestones table** (Milestone Name, Date) after one blank row below the tasks. Nothing in the project is lost.                                                                            |
+| 2026-11-28 | Parent rows  | A task with subtasks shows dates **calculated from its subtasks**: planned as the app shows; Actual Start = earliest subtask actual start; Actual End only once **every** subtask is Completed.                                                                                                |
+| 2026-12-03 | Durations    | **Weekdays from start to end, both days counted** — the task list's "(nD)" count (Mon–Fri = 5, one day = 1) — shown as **"5D"**. Only when **both** the start and the end date are set (Planned and Actual separately).                                                                        |
 
 ## Behaviour
 
@@ -61,6 +62,11 @@ dates arrive as real dates and multi-line remarks stay in one cell.
 - **Actual dates**: a task's own dates as saved. A task whose subtasks have actual dates shows
   the earliest actual start of its subtasks and, once every subtask is Completed, the latest
   actual end; otherwise its Actual End Date is empty.
+- **Planned Duration / Actual Duration**: the weekdays from the row's start date to its end date,
+  both counted ("5D"), as text so it reads like the task list. Empty unless the row shows both
+  dates — so a task with only a start date has none (the task list shows it as "(1D)"), and a
+  parent's Actual Duration appears once every subtask is Completed. Dates the wrong way round
+  (only in a hand-edited file) are counted in order; a span of only weekend days is "0D".
 - **Status** follows the rule above from the row's actual dates, so a parent is In Progress once
   any subtask has started and Completed when all are. An Actual End Date without an Actual
   Start Date (only possible in an older or hand-edited file) counts as Not Started.

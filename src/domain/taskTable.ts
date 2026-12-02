@@ -1,4 +1,4 @@
-import { effectiveSpans } from './taskDates';
+import { effectiveSpans, spanWeekdays } from './taskDates';
 import { childrenByParent } from './tree';
 import type { ISODate, Priority, Project } from './types';
 
@@ -17,6 +17,10 @@ export type TaskTableRow = {
   plannedEnd?: ISODate;
   actualStart?: ISODate;
   actualEnd?: ISODate;
+  /** Weekdays from planned start to planned end, both counted; only when both are shown. */
+  plannedDays?: number;
+  /** Weekdays from actual start to actual end, both counted; only when both are shown. */
+  actualDays?: number;
   status: TaskStatus;
   owner: string;
   /** Outline numbers of the tasks blocking this one, in task-list order. */
@@ -81,6 +85,8 @@ export function taskTable(project: Project): TaskTableRow[] {
         : undefined;
     }
     row.status = taskStatus(row.actualStart, row.actualEnd);
+    row.plannedDays = weekdaysFromTo(row.plannedStart, row.plannedEnd);
+    row.actualDays = weekdaysFromTo(row.actualStart, row.actualEnd);
     return row;
   };
 
@@ -105,6 +111,12 @@ export function taskTable(project: Project): TaskTableRow[] {
     row.blocking = numbersOf(blocking.get(i));
   });
   return rows;
+}
+
+/** The "(nD)" count of the task list, but only when both dates are given (in either order). */
+function weekdaysFromTo(a: ISODate | undefined, b: ISODate | undefined): number | undefined {
+  if (!a || !b) return undefined;
+  return spanWeekdays(a <= b ? { start: a, finish: b } : { start: b, finish: a });
 }
 
 function addTo(map: Map<number, Set<number>>, key: number, value: number) {

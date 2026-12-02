@@ -141,7 +141,7 @@ Details: `.claude/skills/gantt-rendering/SKILL.md`.
 
 The JSON Editor's Spreadsheet view ([spec](specs/spreadsheet-copy.md)) is read-only and has no
 command. `domain/taskTable.ts` turns the project into flat rows (outline numbers, status,
-parent rollups, links as numbers); `io/spreadsheet.ts` builds one model from them
+weekday durations, parent rollups, links as numbers); `io/spreadsheet.ts` builds one model from them
 (`projectSheet`) that is both drawn (`features/dialogs/SpreadsheetTable.tsx`) and written to the
 clipboard as an HTML table (`sheetHtml`, with the `mso-*` cell styles spreadsheet apps read)
 and as tab-separated text (`sheetText`). `io/clipboard.ts` writes both from a `copy` event
