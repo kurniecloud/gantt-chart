@@ -14,6 +14,7 @@ function Cell({ cell, wide }: { cell: SheetCell; wide: boolean }) {
   }
   return (
     <td
+      colSpan={cell.span}
       className={wide ? styles.wide : undefined}
       style={
         cell.indent

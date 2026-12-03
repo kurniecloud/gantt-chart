@@ -201,22 +201,8 @@ describe('JSON Editor', () => {
           'Priority',
           'Remarks',
         ],
-        [
-          '1',
-          'Website',
-          '2 Nov 2026',
-          '6 Nov 2026',
-          '5D',
-          '3 Nov 2026',
-          '',
-          '',
-          'In Progress',
-          '',
-          '',
-          '',
-          'None',
-          '',
-        ],
+        // A task with subtasks: its Id, and its name merged across the other columns.
+        ['1', 'Website'],
         [
           '1.1',
           'Design',
@@ -234,6 +220,10 @@ describe('JSON Editor', () => {
           '',
         ],
       ]);
+      const parentName = within(within(table()).getByRole('table', { name: 'Tasks' }))
+        .getAllByRole('row')[1]!
+        .querySelectorAll('td')[1]!;
+      expect(parentName).toHaveAttribute('colspan', '13');
       expect(rowsOf('Milestones')).toEqual([
         ['Milestone Name', 'Date'],
         ['Sign-off', '13 Nov 2026'],
