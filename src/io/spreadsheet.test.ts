@@ -31,27 +31,13 @@ function cellsOf(html: string, n: number) {
 }
 
 describe('projectSheet', () => {
-  it('turns every task into the fourteen columns, in task-list order', () => {
+  it('gives a task fourteen columns, and a task with subtasks its Id and a merged name', () => {
     const sheet = projectSheet(project());
     expect(sheet.title).toBe('Website');
     expect(sheet.description).toBe('Relaunch');
     expect(sheet.tasks.map((row) => row.cells.map((cell) => cell.value))).toEqual([
-      [
-        '1',
-        'Build',
-        '2026-11-02',
-        '2026-11-06',
-        '5D',
-        '2026-11-03',
-        undefined,
-        '',
-        'In Progress',
-        '',
-        '',
-        '',
-        'Urgent',
-        '',
-      ],
+      // "Build" has a subtask: its dates, status and priority (Urgent) are left out.
+      ['1', 'Build'],
       [
         '1.1',
         'Design UI',
@@ -86,6 +72,7 @@ describe('projectSheet', () => {
       ],
     ]);
     expect(sheet.tasks.map((row) => row.bold)).toEqual([true, false, false]);
+    expect(sheet.tasks[0]!.cells[1]).toEqual({ type: 'text', value: 'Build', span: 13 });
     expect(sheet.tasks[1]!.cells[1]).toEqual({ type: 'text', value: 'Design UI', indent: 1 });
     expect(sheet.milestones.map((row) => row.cells.map((cell) => cell.value))).toEqual([
       ['Sign-off', '2026-11-13'],
@@ -131,6 +118,15 @@ describe('sheetHtml', () => {
     expect(plannedStart!.getAttribute('style')).toContain(`mso-number-format:'d mmm yyyy'`);
     expect(plannedStart!.textContent).toBe('2026-11-02');
     expect(actualEnd!.textContent).toBe('');
+  });
+
+  it('merges the name of a task with subtasks across the other columns', () => {
+    const [id, name, ...rest] = cellsOf(sheetHtml(projectSheet(project())), 4);
+    expect(id!.textContent).toBe('1');
+    expect(name!.textContent).toBe('Build');
+    expect(name!.getAttribute('colspan')).toBe('13');
+    expect(rest).toEqual([]);
+    expect(cellsOf(sheetHtml(projectSheet(project())), 5)[1]!.hasAttribute('colspan')).toBe(false);
   });
 
   it('indents names by level and bolds parents and headers', () => {
@@ -179,9 +175,7 @@ describe('sheetText', () => {
     expect(lines[1]).toBe('Relaunch');
     expect(lines[2]).toBe('');
     expect(lines[3]).toBe(TASK_COLUMNS.join('\t'));
-    expect(lines[4]).toBe(
-      '1\tBuild\t2026-11-02\t2026-11-06\t5D\t2026-11-03\t\t\tIn Progress\t\t\t\tUrgent\t',
-    );
+    expect(lines[4]).toBe('1\tBuild');
     expect(lines[5]).toBe(
       '1.1\tDesign UI\t2026-11-02\t2026-11-06\t5D\t2026-11-03\t\t\tIn Progress\tAna\t\t2\tHigh\t"First line',
     );

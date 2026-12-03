@@ -244,8 +244,11 @@ test('JSON Editor shows the project as a table and copies it for a spreadsheet',
     'None',
     '',
   ]);
-  await expect(tasksTable.getByRole('row').nth(1).getByRole('cell').nth(8)).toHaveText(
-    'In Progress',
+  // "Test" has subtasks: just its Id, and its name merged across the other columns.
+  await expect(tasksTable.getByRole('row').nth(1).getByRole('cell')).toHaveText(['1', 'Test']);
+  await expect(tasksTable.getByRole('row').nth(1).getByRole('cell').nth(1)).toHaveAttribute(
+    'colspan',
+    '13',
   );
   // Durations: weekdays from start to end, both counted (Mon 2 – Fri 6 Nov; Mon 2 – Thu 5 Nov).
   const done = tasksTable.getByRole('row').nth(4).getByRole('cell');
@@ -265,7 +268,7 @@ test('JSON Editor shows the project as a table and copies it for a spreadsheet',
     'Website',
     '',
     'Task Id\tTask Name\tPlanned Start Date\tPlanned End Date\tPlanned Duration\tActual Start Date\tActual End Date\tActual Duration\tStatus\tOwner\tIs Blocked By\tIs Blocking\tPriority\tRemarks',
-    '1\tTest\t2026-11-02\t2026-11-09\t6D\t2026-11-02\t\t\tIn Progress\t\t\t\tNone\t',
+    '1\tTest',
   ]);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(copied.text);
 

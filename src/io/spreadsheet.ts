@@ -32,7 +32,14 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
 };
 
 export type SheetCell =
-  | { type: 'text'; value: string; /** Indent steps (Task Name only). */ indent?: number }
+  | {
+      type: 'text';
+      value: string;
+      /** Indent steps (Task Name only). */
+      indent?: number;
+      /** How many columns the cell covers, when more than one (a merged cell). */
+      span?: number;
+    }
   | { type: 'date'; value: ISODate | undefined };
 
 export type SheetRow = { key: string; cells: SheetCell[]; bold: boolean };
@@ -44,8 +51,12 @@ export type ProjectSheet = {
   milestones: SheetRow[];
 };
 
-const text = (value: string, indent?: number): SheetCell =>
-  indent ? { type: 'text', value, indent } : { type: 'text', value };
+const text = (value: string, { indent = 0, span = 1 } = {}): SheetCell => ({
+  type: 'text',
+  value,
+  ...(indent > 0 && { indent }),
+  ...(span > 1 && { span }),
+});
 const date = (value: ISODate | undefined): SheetCell => ({ type: 'date', value });
 /** A duration as the task list writes it ("5D"); empty when there is none. */
 const days = (count: number | undefined) => (count === undefined ? '' : `${count}D`);
@@ -57,22 +68,26 @@ export function projectSheet(project: Project): ProjectSheet {
     tasks: taskTable(project).map((row) => ({
       key: row.id,
       bold: row.hasSubtasks,
-      cells: [
-        text(row.number),
-        text(row.name, row.depth),
-        date(row.plannedStart),
-        date(row.plannedEnd),
-        text(days(row.plannedDays)),
-        date(row.actualStart),
-        date(row.actualEnd),
-        text(days(row.actualDays)),
-        text(STATUS_LABELS[row.status]),
-        text(row.owner),
-        text(row.blockedBy.join(', ')),
-        text(row.blocking.join(', ')),
-        text(row.priority ? PRIORITY_LABELS[row.priority] : 'None'),
-        text(row.remarks),
-      ],
+      // A task with subtasks is a heading for them: just its Id, and its name merged across the
+      // other columns. Its dates, status, owner, links, priority and remarks are left out.
+      cells: row.hasSubtasks
+        ? [text(row.number), text(row.name, { indent: row.depth, span: TASK_COLUMNS.length - 1 })]
+        : [
+            text(row.number),
+            text(row.name, { indent: row.depth }),
+            date(row.plannedStart),
+            date(row.plannedEnd),
+            text(days(row.plannedDays)),
+            date(row.actualStart),
+            date(row.actualEnd),
+            text(days(row.actualDays)),
+            text(STATUS_LABELS[row.status]),
+            text(row.owner),
+            text(row.blockedBy.join(', ')),
+            text(row.blocking.join(', ')),
+            text(row.priority ? PRIORITY_LABELS[row.priority] : 'None'),
+            text(row.remarks),
+          ],
     })),
     milestones: project.milestones.map((milestone) => ({
       key: milestone.id,
@@ -118,7 +133,8 @@ function htmlCell(cell: SheetCell, style: string): string {
   const indent = cell.indent
     ? `;padding-left:${cell.indent * 12}px;mso-char-indent-count:${cell.indent}`
     : '';
-  return `<td style="${style};${TEXT_FORMAT}${indent}">${htmlText(cell.value)}</td>`;
+  const span = cell.span ? ` colspan="${cell.span}"` : '';
+  return `<td${span} style="${style};${TEXT_FORMAT}${indent}">${htmlText(cell.value)}</td>`;
 }
 
 function htmlRow(cells: SheetCell[], style: string): string {
